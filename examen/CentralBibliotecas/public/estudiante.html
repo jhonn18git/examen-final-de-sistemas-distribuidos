@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mis prestamos</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 15px; }
+    th, td { border: 1px solid #999; padding: 6px; text-align: left; }
+    th { background: #eee; }
+    .vencido { background: #ffd6d6; color: #b00000; font-weight: bold; }
+    input, button { padding: 6px; }
+  </style>
+</head>
+<body>
+  <h2>Red de Bibliotecas - Mis prestamos</h2>
+  <input id="ru" placeholder="Ingrese su RU">
+  <button onclick="consultar()">Consultar</button>
+  <p id="mensaje"></p>
+  <table id="tabla" style="display:none">
+    <thead><tr><th>Codigo</th><th>Libro</th><th>Ejemplar</th><th>Prestado</th><th>Fecha limite</th><th>Estado</th></tr></thead>
+    <tbody id="filas"></tbody>
+  </table>
+
+  <script>
+    const GRAPHQL = 'http://localhost:3000/graphql';
+
+    async function consultar() {
+      const ru = document.getElementById('ru').value.trim();
+      const mensaje = document.getElementById('mensaje');
+      const tabla = document.getElementById('tabla');
+      tabla.style.display = 'none';
+      if (!ru) { mensaje.textContent = 'Ingrese su RU'; return; }
+      try {
+        const r = await fetch(GRAPHQL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: 'query($ru:String!){ prestamos(ru:$ru){ codigo titulo codigo_ejemplar fecha_prestamo fecha_limite vencido } }',
+            variables: { ru }
+          })
+        });
+        const d = await r.json();
+        if (d.errors) { mensaje.textContent = d.errors[0].message; return; }
+        const lista = d.data.prestamos;
+        if (lista.length === 0) { mensaje.textContent = 'No tiene libros prestados'; return; }
+        const vencidos = lista.filter(p => p.vencido).length;
+        mensaje.textContent = 'Tiene ' + lista.length + ' libro(s) prestado(s)' + (vencidos ? ', ' + vencidos + ' vencido(s)' : '');
+        document.getElementById('filas').innerHTML = lista.map(p =>
+          `<tr class="${p.vencido ? 'vencido' : ''}"><td>${p.codigo}</td><td>${p.titulo}</td><td>${p.codigo_ejemplar}</td>
+           <td>${p.fecha_prestamo}</td><td>${p.fecha_limite}</td><td>${p.vencido ? 'VENCIDO' : 'Prestado'}</td></tr>`).join('');
+        tabla.style.display = '';
+      } catch (e) {
+        mensaje.textContent = 'La Central de Bibliotecas no responde';
+      }
+    }
+  </script>
+</body>
+</html>
